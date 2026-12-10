@@ -168,6 +168,10 @@ Full reports, including raw output:
 [CM7s report](https://github.com/anguoyang/rk-edge-doctor/issues/7) ·
 [CM5 report](https://github.com/anguoyang/rk-edge-doctor/issues/7#issuecomment-6651577983)
 
+## Evaluation requests
+
+Need a board checked under your own conditions, or help reading a report this tool produced? Evaluation requests: https://forwarddeployedge.com/solutions/evaluation/ (handled by MicroMotion Labs, https://github.com/micromotion-labs)
+
 ## Development
 
 With pytest already available:

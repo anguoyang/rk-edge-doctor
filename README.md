@@ -170,7 +170,7 @@ Full reports, including raw output:
 
 ## Evaluation requests
 
-Need a board checked under your own conditions, or help reading a report this tool produced? Evaluation requests: https://forwarddeployedge.com/solutions/evaluation/ (handled by MicroMotion Labs, https://github.com/micromotion-labs)
+Need a board checked under your own conditions, or help reading a report this tool produced? Evaluation requests: https://forwarddeployedge.com/packs/services/#section-1 (handled by MicroMotion Labs, https://github.com/micromotion-labs)
 
 ## Development
 

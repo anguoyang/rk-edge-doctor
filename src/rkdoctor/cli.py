@@ -1,11 +1,13 @@
 """Command-line entry point."""
 
 import argparse
+import json
 from pathlib import Path
 import sys
 from typing import List, Optional
 
 from . import __version__
+from .bench_export import BenchExportError, export_report_file
 from .checks.board import run_checks
 from .checks.convert import build_recipe, check_onnx, verify_model
 from .checks.model import diagnose_model
@@ -71,6 +73,27 @@ def main(argv: Optional[List[str]] = None) -> int:
     cv_verify.add_argument("--warmup", type=int, default=3, help="Warmup runs (default 3)")
     cv_verify.add_argument("--json", metavar="PATH", help="Write schema 1 JSON")
     cv_verify.add_argument("--html", metavar="PATH", help="Write a standalone HTML report")
+    export = commands.add_parser(
+        "export-bench",
+        help="Export a model report as an rk-bench leaderboard entry (schema 2 JSON)")
+    export.add_argument("report_path", metavar="REPORT", help="Path to a schema 1 model report JSON")
+    export.add_argument("--model", metavar="NAME",
+                        help="Display name for the entry (default: model file name without extension)")
+    export.add_argument("--task", metavar="TASK",
+                        help="Task of the model, e.g. detect (required: reports do not record it)")
+    export.add_argument("--variant", metavar="VARIANT",
+                        help="Variant label, may be empty (required: reports do not record it)")
+    export.add_argument("--precision", metavar="PRECISION",
+                        help="Precision, e.g. FP or INT8 (required: reports do not record it)")
+    export.add_argument("--source-name", metavar="NAME",
+                        help="Model source name (required: reports do not record it)")
+    export.add_argument("--source-url", metavar="URL",
+                        help="Model source URL (required: reports do not record it)")
+    export.add_argument("--board-label", metavar="LABEL",
+                        help="Board label for the entry (default: the SoC id)")
+    export.add_argument("--submitter", metavar="NAME", default="",
+                        help="Submitter recorded in the entry provenance")
+    export.add_argument("--out", metavar="PATH", help="Write the entry here (default: stdout)")
     args, extra = parser.parse_known_args(argv)
 
     if extra:
@@ -163,6 +186,32 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("rkdoctor: cannot write report: " + str(error), file=sys.stderr)
             return 1
         print(terminal_model_report(report, [p for p in (args.json, args.html) if p]))
+        return 0
+
+    if args.command == "export-bench":
+        path = Path(args.report_path)
+        if not path.is_file():
+            print("rkdoctor: report file not found: " + args.report_path, file=sys.stderr)
+            return 2
+        meta = {"model": args.model, "task": args.task, "variant": args.variant,
+                "precision": args.precision, "source_name": args.source_name,
+                "source_url": args.source_url, "board_label": args.board_label,
+                "submitter": args.submitter}
+        try:
+            entry = export_report_file(path, meta)
+        except BenchExportError as error:
+            print("rkdoctor: cannot export: " + str(error), file=sys.stderr)
+            return 2
+        text = json.dumps(entry, indent=2, ensure_ascii=False) + "\n"
+        if args.out:
+            try:
+                Path(args.out).write_text(text, encoding="utf-8")
+            except OSError as error:
+                print("rkdoctor: cannot write entry: " + str(error), file=sys.stderr)
+                return 1
+            print("entry written: " + args.out)
+        else:
+            print(text, end="")
         return 0
 
     probe = Probe(args.root)

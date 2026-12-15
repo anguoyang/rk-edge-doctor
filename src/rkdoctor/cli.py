@@ -12,6 +12,7 @@ from .checks.model import diagnose_model
 from .checks.rtsp import diagnose_rtsp
 from .onnx_parse import OnnxParseError, parse_onnx
 from .probe import Probe
+from .redaction import write_share_bundle
 from .report import (build_report, terminal_convert_report, terminal_model_report,
                      terminal_report, terminal_rtsp_report, verdict_line,
                      write_convert_reports, write_model_reports, write_reports,
@@ -25,6 +26,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     board = commands.add_parser("board", help="Inspect board health")
     board.add_argument("--json", metavar="PATH", help="Write schema 1 JSON")
     board.add_argument("--html", metavar="PATH", help="Write a standalone HTML report")
+    board.add_argument("--share", metavar="PATH",
+                       help="Write a redacted JSON+HTML bundle as one zip (hostname and RTSP passwords masked)")
     board.add_argument("--root", default="/", metavar="DIR", help="Redirect probe files into DIR")
     board.add_argument("--quiet", action="store_true", help="Print only verdict and report paths")
     model = commands.add_parser("model", help="Diagnose a converted .rknn model (CPU fallback, latency)")
@@ -166,9 +169,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     report = build_report(run_checks(probe), probe)
     try:
         write_reports(report, args.json, args.html)
+        if args.share:
+            write_share_bundle(report, args.share)
     except (OSError, ValueError) as error:
         print("rkdoctor: cannot write report: " + str(error), file=sys.stderr)
         return 1
-    paths = [path for path in (args.json, args.html) if path]
+    paths = [path for path in (args.json, args.html, args.share) if path]
     print(verdict_line(report, paths) if args.quiet else terminal_report(report, paths))
     return 0

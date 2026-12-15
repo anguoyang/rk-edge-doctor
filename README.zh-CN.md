@@ -47,6 +47,12 @@ PYTHONPATH=src python3 -m rkdoctor rtsp rtsp://user:pass@192.0.2.10:554/stream -
 替换为占位符、RTSP 密码遮蔽），再自检确认输出中不含任何收集到的
 敏感值，通过后才把 JSON 与 HTML 报告打包成一个 zip 写到 PATH。
 
+其余报告命令同样接受 `--share PATH`，语义一致：先脱敏、再自检、
+最后打包；若某个收集到的敏感值在脱敏后仍残留，命令直接失败、不写
+zip。`model` 与 `convert verify` 遮蔽 hostname、本机路径与 RTSP
+密码；`rtsp` 遮蔽 hostname 与 RTSP 密码；`convert check` 遮蔽
+hostname。
+
 `--root DIR` 将 `/proc`、`/sys`、`/dev`、`/etc` 的探测重定向到 DIR；
 `/usr`、`/lib` 中的运行库搜索也重定向，不调用开发机的 ldconfig。
 允许快照根目录内部的相对软链接；越过根目录的链接会跳过，打包快照时请带上实际目标文件。
@@ -54,6 +60,35 @@ PYTHONPATH=src python3 -m rkdoctor rtsp rtsp://user:pass@192.0.2.10:554/stream -
 `uname`、hostname、Python 模块检查仍反映执行工具的主机；磁盘统计反映 DIR
 所在文件系统，默认是 `/`，不能据此推断原板卡磁盘容量。因此在 x86 上跑
 RK3588 假树时，架构检查仍然 warn；测试会替换这些实时值来验证确定性 verdict。
+
+## 导出到 rk-bench（`export-bench`）
+
+`rkdoctor export-bench REPORT` 把一份 schema 1 的 model 报告（由
+`model` 或 `convert verify` 写出）转换成一条 rk-bench 榜单条目
+（schema 2 JSON），默认输出到 stdout，也可用 `--out PATH` 写文件：
+
+```sh
+PYTHONPATH=src python3 -m rkdoctor export-bench model-report.json \
+  --task detect --variant "" --precision FP \
+  --source-name "Model source name" --source-url https://example.com/model-source
+```
+
+它只做转换与导出，绝不把条目合入 rk-bench 的榜单——是否合入是
+工具之外另行做的决定。
+
+model 报告里没有记录条目的 task、variant、precision 与来源，必须
+显式给出：`--task`、`--variant`（可以是空字符串，但必须给）、
+`--precision`、`--source-name`、`--source-url` 均为必填，缺任何
+一个都会报错（返回 2），不猜测。可选参数：`--model`（默认取模型
+文件名去掉扩展名）、`--board-label`（默认取 SoC id）、
+`--submitter`（记入条目的 provenance）。
+
+协议按实测原样记录：doctor 是单 session（默认 warmup 3 + 20
+runs），不是 rk-bench 的冻结协议（3 sessions、warmup 10 + 50
+runs、PERF_RUN 计时）；条目带真实协议并附一条说明注明这一点，
+rk-bench 在加入这类条目时会给出协议不一致警告。hostname 与运行库
+路径不会进入条目。provenance 记录 `origin: first_party`、提交者，
+以及报告文件原始字节的 SHA-256，条目可据此溯源到原始报告。
 
 ## 检查项
 

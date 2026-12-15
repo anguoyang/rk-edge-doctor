@@ -77,6 +77,12 @@ masked), a self-check verifies that no collected secret survives in the
 output, and only then are the JSON and HTML reports written as a single
 zip at PATH.
 
+The other report commands accept `--share PATH` with the same semantics —
+redact, self-check, then zip; if a collected secret survives redaction,
+the command fails and no zip is written. `model` and `convert verify`
+mask the hostname, local paths and RTSP passwords; `rtsp` masks the
+hostname and RTSP passwords; `convert check` masks the hostname.
+
 `--root DIR` redirects `/proc`, `/sys`, `/dev` and `/etc` reads. Runtime-library
 searches in `/usr` and `/lib` are redirected too, and host `ldconfig` is disabled
 for snapshots. Relative symlinks within the snapshot work; symlinks escaping
@@ -87,6 +93,40 @@ even with `--root`. Disk usage describes the filesystem containing DIR (the `/`
 filesystem by default), not the original board's disk capacity. Consequently,
 an RK3588 fixture run on x86 still warns about the x86 architecture. Unit tests
 substitute these live values when testing deterministic board verdicts.
+
+## Exporting a model report to rk-bench (`export-bench`)
+
+`rkdoctor export-bench REPORT` converts a schema 1 model report (written
+by `model` or `convert verify`) into a single rk-bench leaderboard entry
+(schema 2 JSON), printed to stdout or written to a file with `--out PATH`:
+
+```sh
+PYTHONPATH=src python3 -m rkdoctor export-bench model-report.json \
+  --task detect --variant "" --precision FP \
+  --source-name "Model source name" --source-url https://example.com/model-source
+```
+
+It only converts and exports — it never merges the entry into rk-bench's
+leaderboard; whether an exported entry is merged is a separate decision,
+taken outside this tool.
+
+A model report does not record the entry's task, variant, precision or
+source, so they must be supplied explicitly: `--task`, `--variant` (may
+be an empty string, but must be given), `--precision`, `--source-name`
+and `--source-url` are all required, and the command errors (exit 2) if
+any is missing rather than guessing. Optional: `--model` (default: the
+model file name without extension), `--board-label` (default: the SoC
+id) and `--submitter` (recorded in the entry's provenance).
+
+The entry records the measurement protocol as it actually ran: doctor
+runs are a single session (default warmup 3 + 20 runs), which is *not*
+rk-bench's frozen protocol (3 sessions, warmup 10 + 50 runs, PERF_RUN
+timing). The entry carries the real protocol plus a note saying so, and
+rk-bench warns on the mismatch when such an entry is added. Host-
+identifying fields never enter an entry — the hostname and the runtime
+library path are dropped. The provenance records `origin: first_party`,
+the submitter, and the SHA-256 of the report file's exact bytes, so the
+entry can be traced back to the report it came from.
 
 ## Checks
 

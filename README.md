@@ -71,6 +71,12 @@ including a `BROKEN` report when the stream cannot be opened — and 2 for usage
 errors such as a non-rtsp URL. `--version` exits 0. Create output parent
 directories first.
 
+`board --share PATH` writes a shareable bundle instead: the report is
+redacted first (hostname replaced with a placeholder, RTSP passwords
+masked), a self-check verifies that no collected secret survives in the
+output, and only then are the JSON and HTML reports written as a single
+zip at PATH.
+
 `--root DIR` redirects `/proc`, `/sys`, `/dev` and `/etc` reads. Runtime-library
 searches in `/usr` and `/lib` are redirected too, and host `ldconfig` is disabled
 for snapshots. Relative symlinks within the snapshot work; symlinks escaping
@@ -152,21 +158,17 @@ in terminal output and in both reports. Reports are schema 1 JSON
 against a synthetic local stream on an RK3588 board. Digest and Basic auth are
 supported.
 
-## Third-party validation
+## Compatibility matrix
 
-Independent runs by a board vendor's own team (ArmSoM, disclosed in the
-reports themselves), using rk-edge-doctor 0.4.0 on real hardware:
+Full `board` runs of rk-edge-doctor 0.4.0 on real hardware. The Source
+column says whose run each row was — third-party vendor reports are
+independent runs by the vendor's own team, not our own measurements.
 
-| Board | SoC | Result |
-| --- | --- | --- |
-| ArmSoM CM7s | RK3588S | 16/16 checks HEALTHY (sudo run) |
-| ArmSoM CM5 | RK3576 | 16/16 checks HEALTHY (sudo run) |
-
-As an ordinary user both boards score 14 pass + 2 skips: `npu_driver` and
-`npu_load` need root access to `/sys/kernel/debug`, and both pass under sudo.
-Full reports, including raw output:
-[CM7s report](https://github.com/anguoyang/rk-edge-doctor/issues/7) ·
-[CM5 report](https://github.com/anguoyang/rk-edge-doctor/issues/7#issuecomment-6651577983)
+| Board | SoC | Source | Result | Notes |
+| --- | --- | --- | --- | --- |
+| RK3588 (rk2) | RK3588 | First-party (this project) | 16/16 checks HEALTHY | Ubuntu 22.04, kernel 6.1, rknpu driver 0.9.8. Reports: [JSON](examples/sample-report-rk3588-rk2.json) / [HTML](examples/sample-report-rk3588-rk2.html) |
+| ArmSoM CM7s | RK3588S | Third-party — ArmSoM, submitted by Jackson ([issue #7](https://github.com/anguoyang/rk-edge-doctor/issues/7)) | 16/16 checks HEALTHY (sudo run) | As an ordinary user: 14 pass + 2 skips — `npu_driver` and `npu_load` need root access to `/sys/kernel/debug`, and both pass under sudo. Full report, including raw output, at the linked issue |
+| ArmSoM CM5 | RK3576 | Third-party — ArmSoM, submitted by Jackson ([issue #7 comment](https://github.com/anguoyang/rk-edge-doctor/issues/7#issuecomment-6651577983)) | 16/16 checks HEALTHY (sudo run) | As an ordinary user: 14 pass + 2 skips, same reason as CM7s. In-repo copy: [JSON](examples/sample-report-rk3576-armsom-cm5.json) / [HTML](examples/sample-report-rk3576-armsom-cm5.html) |
 
 ## Evaluation requests
 

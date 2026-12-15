@@ -43,6 +43,10 @@ PYTHONPATH=src python3 -m rkdoctor rtsp rtsp://user:pass@192.0.2.10:554/stream -
 返回 0（包括 librknnrt 不可用时的 UNKNOWN 报告），文件缺失等用法错误返回 2。
 `rtsp` 只要生成了报告就返回 0（包括流打不开时的 BROKEN 报告），非 rtsp:// 地址等用法错误返回 2。
 
+`board --share PATH` 生成可对外分享的脱敏包：先对报告脱敏（hostname
+替换为占位符、RTSP 密码遮蔽），再自检确认输出中不含任何收集到的
+敏感值，通过后才把 JSON 与 HTML 报告打包成一个 zip 写到 PATH。
+
 `--root DIR` 将 `/proc`、`/sys`、`/dev`、`/etc` 的探测重定向到 DIR；
 `/usr`、`/lib` 中的运行库搜索也重定向，不调用开发机的 ldconfig。
 允许快照根目录内部的相对软链接；越过根目录的链接会跳过，打包快照时请带上实际目标文件。
@@ -79,22 +83,17 @@ RK3588 假树时，架构检查仍然 warn；测试会替换这些实时值来�
 报告包含工具版本、带时区时间、hostname、SoC、发行版和内核，不采集板卡序列号。
 HTML 是内联 CSS 的单文件，无外部资源或 JavaScript。逐项说明见 [docs/checks.zh-CN.md](docs/checks.zh-CN.md)。
 
-## 第三方验证
+## 兼容矩阵
 
-板卡厂商自家团队（ArmSoM，报告内已披露身份）用 rk-edge-doctor 0.4.0
-在真机上的独立实测：
+在真机上用 rk-edge-doctor 0.4.0 跑完的 `board` 全量检查。「来源」列
+标明每一行是谁跑的——第三方厂商报告是厂商自家团队的独立实测，
+不是本方实测。
 
-| 板卡 | SoC | 结果 |
-| --- | --- | --- |
-| ArmSoM CM7s | RK3588S | 16/16 项检查 HEALTHY（sudo 运行） |
-| ArmSoM CM5 | RK3576 | 16/16 项检查 HEALTHY（sudo 运行） |
-
-普通用户运行时两块板均为 14 通过 + 2 跳过：`npu_driver` 与 `npu_load`
-需要 root 权限读 `/sys/kernel/debug`，sudo 下均通过。完整报告（含原始输出）：
-
-[CM7s 报告](https://github.com/anguoyang/rk-edge-doctor/issues/7)
-
-[CM5 报告](https://github.com/anguoyang/rk-edge-doctor/issues/7#issuecomment-6651577983)
+| 板卡 | SoC | 来源 | 结果 | 备注 |
+| --- | --- | --- | --- | --- |
+| RK3588（rk2） | RK3588 | 本方实测（本项目） | 16/16 项检查 HEALTHY | Ubuntu 22.04、内核 6.1、rknpu 驱动 0.9.8。报告：[JSON](examples/sample-report-rk3588-rk2.json) / [HTML](examples/sample-report-rk3588-rk2.html) |
+| ArmSoM CM7s | RK3588S | 第三方——ArmSoM，由 Jackson 提交（[issue #7](https://github.com/anguoyang/rk-edge-doctor/issues/7)） | 16/16 项检查 HEALTHY（sudo 运行） | 普通用户运行：14 通过 + 2 跳过——`npu_driver` 与 `npu_load` 需要 root 权限读 `/sys/kernel/debug`，sudo 下均通过。完整报告（含原始输出）见链接的 issue |
+| ArmSoM CM5 | RK3576 | 第三方——ArmSoM，由 Jackson 提交（[issue #7 评论](https://github.com/anguoyang/rk-edge-doctor/issues/7#issuecomment-6651577983)） | 16/16 项检查 HEALTHY（sudo 运行） | 普通用户运行：14 通过 + 2 跳过，原因同 CM7s。仓内副本：[JSON](examples/sample-report-rk3576-armsom-cm5.json) / [HTML](examples/sample-report-rk3576-armsom-cm5.html) |
 
 ## 开发与测试
 

@@ -15,7 +15,8 @@ from .checks.rtsp import diagnose_rtsp
 from .onnx_parse import OnnxParseError, parse_onnx
 from .probe import Probe
 from .redaction import write_share_bundle
-from .report import (build_report, terminal_convert_report, terminal_model_report,
+from .report import (build_report, render_convert_html, render_model_html,
+                     render_rtsp_html, terminal_convert_report, terminal_model_report,
                      terminal_report, terminal_rtsp_report, verdict_line,
                      write_convert_reports, write_model_reports, write_reports,
                      write_rtsp_reports)
@@ -41,6 +42,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                        help="CPU fallback time share above which the verdict is CPU_HEAVY (default 20)")
     model.add_argument("--json", metavar="PATH", help="Write schema 1 JSON")
     model.add_argument("--html", metavar="PATH", help="Write a standalone HTML report")
+    model.add_argument("--share", metavar="PATH",
+                       help="Write a redacted JSON+HTML bundle as one zip (hostname, local paths and RTSP passwords masked)")
     rtsp = commands.add_parser("rtsp", help="Acceptance-check an RTSP camera stream")
     rtsp.add_argument("url", metavar="URL", help="rtsp:// URL of the stream")
     rtsp.add_argument("--duration", type=float, default=15.0,
@@ -52,6 +55,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     rtsp.add_argument("--expect-fps", type=float, help="Expected frame rate")
     rtsp.add_argument("--json", metavar="PATH", help="Write schema 1 JSON")
     rtsp.add_argument("--html", metavar="PATH", help="Write a standalone HTML report")
+    rtsp.add_argument("--share", metavar="PATH",
+                      help="Write a redacted JSON+HTML bundle as one zip (hostname and RTSP passwords masked)")
     convert = commands.add_parser("convert", help="ONNX -> RKNN conversion trio (check / recipe / verify)")
     convert_sub = convert.add_subparsers(dest="convert_command", required=True)
     cv_check = convert_sub.add_parser("check", help="Pre-flight check an ONNX model")
@@ -59,6 +64,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     cv_check.add_argument("--target", default="rk3588", help="Target platform (default rk3588)")
     cv_check.add_argument("--json", metavar="PATH", help="Write schema 1 JSON")
     cv_check.add_argument("--html", metavar="PATH", help="Write a standalone HTML report")
+    cv_check.add_argument("--share", metavar="PATH",
+                          help="Write a redacted JSON+HTML bundle as one zip (hostname masked)")
     cv_recipe = convert_sub.add_parser("recipe", help="Generate a Toolkit2 conversion script")
     cv_recipe.add_argument("onnx_path", metavar="ONNX", help="Path to the .onnx model")
     cv_recipe.add_argument("--target", default="rk3588", help="Target platform (default rk3588)")
@@ -73,6 +80,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     cv_verify.add_argument("--warmup", type=int, default=3, help="Warmup runs (default 3)")
     cv_verify.add_argument("--json", metavar="PATH", help="Write schema 1 JSON")
     cv_verify.add_argument("--html", metavar="PATH", help="Write a standalone HTML report")
+    cv_verify.add_argument("--share", metavar="PATH",
+                           help="Write a redacted JSON+HTML bundle as one zip (hostname, local paths and RTSP passwords masked)")
     export = commands.add_parser(
         "export-bench",
         help="Export a model report as an rk-bench leaderboard entry (schema 2 JSON)")
@@ -114,10 +123,12 @@ def main(argv: Optional[List[str]] = None) -> int:
                                transport=args.transport, expect=expect)
         try:
             write_rtsp_reports(report, args.json, args.html)
+            if args.share:
+                write_share_bundle(report, args.share, render_rtsp_html)
         except (OSError, ValueError) as error:
             print("rkdoctor: cannot write report: " + str(error), file=sys.stderr)
             return 1
-        print(terminal_rtsp_report(report, [p for p in (args.json, args.html) if p]))
+        print(terminal_rtsp_report(report, [p for p in (args.json, args.html, args.share) if p]))
         return 0
 
     if args.command == "convert":
@@ -130,10 +141,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             report = check_onnx(path, target=args.target)
             try:
                 write_convert_reports(report, args.json, args.html)
+                if args.share:
+                    write_share_bundle(report, args.share, render_convert_html)
             except (OSError, ValueError) as error:
                 print("rkdoctor: cannot write report: " + str(error), file=sys.stderr)
                 return 1
-            print(terminal_convert_report(report, [p for p in (args.json, args.html) if p]))
+            print(terminal_convert_report(report, [p for p in (args.json, args.html, args.share) if p]))
             return 0
         if args.convert_command == "recipe":
             try:
@@ -163,10 +176,12 @@ def main(argv: Optional[List[str]] = None) -> int:
                               runs=args.runs, warmup=args.warmup)
         try:
             write_model_reports(report, args.json, args.html)
+            if args.share:
+                write_share_bundle(report, args.share, render_model_html)
         except (OSError, ValueError) as error:
             print("rkdoctor: cannot write report: " + str(error), file=sys.stderr)
             return 1
-        print(terminal_model_report(report, [p for p in (args.json, args.html) if p]))
+        print(terminal_model_report(report, [p for p in (args.json, args.html, args.share) if p]))
         return 0
 
     if args.command == "model":
@@ -182,10 +197,12 @@ def main(argv: Optional[List[str]] = None) -> int:
                                 cpu_heavy_pct=args.cpu_heavy_pct)
         try:
             write_model_reports(report, args.json, args.html)
+            if args.share:
+                write_share_bundle(report, args.share, render_model_html)
         except (OSError, ValueError) as error:
             print("rkdoctor: cannot write report: " + str(error), file=sys.stderr)
             return 1
-        print(terminal_model_report(report, [p for p in (args.json, args.html) if p]))
+        print(terminal_model_report(report, [p for p in (args.json, args.html, args.share) if p]))
         return 0
 
     if args.command == "export-bench":
